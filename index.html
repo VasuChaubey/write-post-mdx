@@ -1,0 +1,969 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>MDX Post Studio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;1,400&family=IBM+Plex+Mono:wght@400;500&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:        #0e0f13;
+    --surface:   #161820;
+    --panel:     #1c1e27;
+    --border:    #2a2d3a;
+    --accent:    #f0a742;
+    --accent2:   #e05c5c;
+    --text:      #dde1ee;
+    --muted:     #6b7194;
+    --success:   #5cd08a;
+    --code-bg:   #12131a;
+    --radius:    8px;
+    --font-body: 'DM Sans', sans-serif;
+    --font-head: 'Playfair Display', serif;
+    --font-mono: 'IBM Plex Mono', monospace;
+  }
+
+  html, body { height: 100%; overflow: hidden; }
+
+  body {
+    font-family: var(--font-body);
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ── TOP BAR ── */
+  header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 1.5rem;
+    height: 54px;
+    flex-shrink: 0;
+    z-index: 10;
+  }
+  .logo {
+    font-family: var(--font-head);
+    font-size: 1.25rem;
+    color: var(--accent);
+    letter-spacing: -0.02em;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .logo span { color: var(--text); opacity: .55; font-size: .85rem; font-family: var(--font-mono); }
+  .header-actions { display: flex; gap: .6rem; align-items: center; }
+  .badge {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    background: rgba(240,167,66,.12);
+    color: var(--accent);
+    border: 1px solid rgba(240,167,66,.3);
+    padding: 2px 8px;
+    border-radius: 20px;
+    letter-spacing: .04em;
+  }
+  .badge.err { background: rgba(224,92,92,.12); color: var(--accent2); border-color: rgba(224,92,92,.3); }
+  .badge.ok { background: rgba(92,208,138,.12); color: var(--success); border-color: rgba(92,208,138,.3); }
+
+  /* ── MAIN LAYOUT ── */
+  .workspace {
+    display: grid;
+    grid-template-columns: 1fr 1px 1fr;
+    flex: 1;
+    overflow: hidden;
+  }
+
+  .divider {
+    background: var(--border);
+    cursor: col-resize;
+    width: 1px;
+    position: relative;
+    transition: background .2s;
+  }
+  .divider:hover { background: var(--accent); }
+
+  /* ── LEFT PANEL ── */
+  .editor-panel {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: var(--surface);
+  }
+
+  .section-tabs {
+    display: flex;
+    border-bottom: 1px solid var(--border);
+    padding: 0 1rem;
+    background: var(--surface);
+    flex-shrink: 0;
+  }
+  .tab {
+    padding: .7rem 1rem;
+    font-size: .82rem;
+    font-weight: 500;
+    color: var(--muted);
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    transition: all .2s;
+    letter-spacing: .02em;
+  }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+  .tab:hover:not(.active) { color: var(--text); }
+
+  .tab-content { flex: 1; overflow-y: auto; padding: 1.25rem 1.5rem; }
+  .tab-content::-webkit-scrollbar { width: 4px; }
+  .tab-content::-webkit-scrollbar-track { background: transparent; }
+  .tab-content::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  /* ── FORM ── */
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+  .form-grid.full { grid-template-columns: 1fr; }
+  .field { display: flex; flex-direction: column; gap: .35rem; }
+  .field label {
+    font-size: .75rem;
+    font-weight: 600;
+    color: var(--muted);
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .req { color: var(--accent2); font-size: .8rem; }
+  .field input, .field textarea, .field select {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--text);
+    font-family: var(--font-body);
+    font-size: .88rem;
+    padding: .55rem .8rem;
+    outline: none;
+    transition: border-color .2s;
+    width: 100%;
+  }
+  .field input:focus, .field textarea:focus, .field select:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(240,167,66,.08);
+  }
+  .field input.invalid, .field textarea.invalid { border-color: var(--accent2); }
+  .field .hint { font-size: .72rem; color: var(--muted); }
+  .field .hint.err { color: var(--accent2); }
+  .field textarea { resize: vertical; min-height: 64px; }
+  .toggle-row { display: flex; gap: 1.5rem; margin-top: .25rem; }
+  .toggle { display: flex; align-items: center; gap: .5rem; cursor: pointer; font-size: .88rem; }
+  .toggle input[type=checkbox] { display: none; }
+  .toggle-box {
+    width: 36px; height: 20px;
+    background: var(--border);
+    border-radius: 20px;
+    position: relative;
+    transition: background .2s;
+  }
+  .toggle-box::after {
+    content: '';
+    position: absolute;
+    top: 3px; left: 3px;
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    background: var(--muted);
+    transition: all .2s;
+  }
+  .toggle input:checked + .toggle-box { background: var(--accent); }
+  .toggle input:checked + .toggle-box::after { left: 19px; background: var(--bg); }
+
+  /* ── TOOLBAR ── */
+  .toolbar {
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    padding: .45rem .8rem;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    flex-wrap: wrap;
+    flex-shrink: 0;
+  }
+  .toolbar-sep { width: 1px; height: 20px; background: var(--border); margin: 0 4px; }
+  .tbtn {
+    background: none;
+    border: none;
+    color: var(--muted);
+    cursor: pointer;
+    font-family: var(--font-mono);
+    font-size: .78rem;
+    padding: 4px 8px;
+    border-radius: 5px;
+    transition: all .15s;
+    white-space: nowrap;
+  }
+  .tbtn:hover { background: rgba(255,255,255,.06); color: var(--text); }
+  .tbtn.accent { color: var(--accent); }
+
+  .lang-select {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: .75rem;
+    padding: 2px 6px;
+    outline: none;
+    cursor: pointer;
+  }
+  .lang-select:focus { border-color: var(--accent); color: var(--text); }
+
+  /* ── CONTENT EDITOR ── */
+  #content-editor {
+    flex: 1;
+    background: var(--panel);
+    border: none;
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: .84rem;
+    line-height: 1.7;
+    padding: 1rem 1.25rem;
+    resize: none;
+    outline: none;
+    overflow-y: auto;
+    tab-size: 2;
+  }
+  #content-editor::-webkit-scrollbar { width: 4px; }
+  #content-editor::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  .editor-area {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    min-height: 0;
+  }
+
+  /* ── RIGHT: MDX OUTPUT ── */
+  .output-panel {
+    display: flex;
+    flex-direction: column;
+    background: var(--code-bg);
+    overflow: hidden;
+  }
+  .output-header {
+    padding: .7rem 1.25rem;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+    background: var(--surface);
+  }
+  .output-title {
+    font-family: var(--font-mono);
+    font-size: .78rem;
+    color: var(--muted);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+  .output-actions { display: flex; gap: .5rem; }
+  .btn {
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    font-family: var(--font-body);
+    font-size: .8rem;
+    font-weight: 600;
+    padding: .4rem .9rem;
+    transition: all .2s;
+    display: flex; align-items: center; gap: 5px;
+  }
+  .btn-copy {
+    background: rgba(240,167,66,.15);
+    color: var(--accent);
+    border: 1px solid rgba(240,167,66,.3);
+  }
+  .btn-copy:hover { background: rgba(240,167,66,.25); }
+  .btn-copy.copied { background: rgba(92,208,138,.15); color: var(--success); border-color: rgba(92,208,138,.3); }
+  .btn-reset { background: rgba(255,255,255,.05); color: var(--muted); border: 1px solid var(--border); }
+  .btn-reset:hover { color: var(--text); background: rgba(255,255,255,.08); }
+
+  #mdx-output {
+    flex: 1;
+    overflow-y: auto;
+    padding: 1.25rem 1.5rem;
+    font-family: var(--font-mono);
+    font-size: .8rem;
+    line-height: 1.75;
+    color: #9ba8d4;
+    white-space: pre-wrap;
+    word-break: break-word;
+    tab-size: 2;
+    counter-reset: line;
+    user-select: text;
+  }
+  #mdx-output::-webkit-scrollbar { width: 4px; }
+  #mdx-output::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  /* Syntax highlighting classes */
+  .tok-key   { color: #7eb8f7; }
+  .tok-val   { color: #a8d8a0; }
+  .tok-str   { color: #f0c27a; }
+  .tok-head  { color: var(--accent); font-weight: 600; }
+  .tok-fence { color: #c792ea; }
+  .tok-lang  { color: #82aaff; }
+  .tok-link  { color: #89ddff; }
+  .tok-bold  { color: var(--text); font-weight: 700; }
+  .tok-sep   { color: var(--muted); }
+  .tok-fm    { color: var(--muted); }
+
+  /* ── VALIDATION PANEL ── */
+  .validation-bar {
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    padding: .5rem 1.5rem;
+    display: flex;
+    gap: 1rem;
+    flex-wrap: wrap;
+    align-items: center;
+    flex-shrink: 0;
+    min-height: 40px;
+  }
+  .v-item { font-size: .74rem; color: var(--muted); display: flex; align-items: center; gap: 4px; }
+  .v-item.ok { color: var(--success); }
+  .v-item.err { color: var(--accent2); }
+  .v-item svg { width: 12px; height: 12px; }
+
+  /* ── MODALS ── */
+  .modal-overlay {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,.65);
+    backdrop-filter: blur(4px);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 100;
+    opacity: 0; pointer-events: none;
+    transition: opacity .2s;
+  }
+  .modal-overlay.open { opacity: 1; pointer-events: all; }
+  .modal {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.5rem;
+    width: 420px;
+    max-width: 90vw;
+    transform: scale(.95);
+    transition: transform .2s;
+    box-shadow: 0 24px 60px rgba(0,0,0,.5);
+  }
+  .modal-overlay.open .modal { transform: scale(1); }
+  .modal h3 {
+    font-family: var(--font-head);
+    font-size: 1.1rem;
+    margin-bottom: 1rem;
+    color: var(--text);
+  }
+  .modal-fields { display: flex; flex-direction: column; gap: .8rem; }
+  .modal-actions { display: flex; gap: .6rem; margin-top: 1.2rem; justify-content: flex-end; }
+  .btn-primary {
+    background: var(--accent);
+    color: var(--bg);
+    font-weight: 700;
+    padding: .4rem 1rem;
+  }
+  .btn-primary:hover { background: #f5b75a; }
+
+  /* ── TOOLTIPS ── */
+  [data-tip] { position: relative; }
+  [data-tip]:hover::after {
+    content: attr(data-tip);
+    position: absolute; bottom: calc(100% + 6px); left: 50%;
+    transform: translateX(-50%);
+    background: #333;
+    color: #fff;
+    font-size: .72rem;
+    padding: 3px 8px;
+    border-radius: 4px;
+    white-space: nowrap;
+    pointer-events: none;
+    z-index: 99;
+  }
+
+  /* ── CHAR COUNTER ── */
+  .char-counter { font-size: .72rem; color: var(--muted); text-align: right; margin-top: .15rem; }
+  .char-counter.warn { color: #e09d42; }
+  .char-counter.over { color: var(--accent2); }
+
+  /* ── SCROLLBAR GLOBAL ── */
+  .tab-content::-webkit-scrollbar { width: 5px; }
+
+  /* ── RESPONSIVE (below 900px) ── */
+  @media (max-width: 900px) {
+    .workspace { grid-template-columns: 1fr; grid-template-rows: 1fr 1px 1fr; }
+    .divider { width: auto; height: 1px; cursor: row-resize; }
+    html, body { overflow: auto; }
+    .workspace { overflow: auto; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════ HEADER ═══════════════════ -->
+<header>
+  <div class="logo">
+    MDX Post Studio <span>v1.0</span>
+  </div>
+  <div class="header-actions">
+    <span id="status-badge" class="badge">● DRAFT</span>
+    <span id="valid-badge" class="badge err">✗ INVALID</span>
+  </div>
+</header>
+
+<!-- ═══════════════════ WORKSPACE ═══════════════════ -->
+<div class="workspace">
+
+  <!-- LEFT: EDITOR -->
+  <div class="editor-panel">
+    <div class="section-tabs">
+      <div class="tab active" data-tab="meta" onclick="switchTab('meta',this)">① Frontmatter</div>
+      <div class="tab" data-tab="body" onclick="switchTab('body',this)">② Content Body</div>
+    </div>
+
+    <!-- META TAB -->
+    <div class="tab-content" id="tab-meta">
+      <div class="form-grid" style="margin-bottom:1rem;">
+        <div class="field">
+          <label>Title <span class="req">*</span></label>
+          <input id="f-title" type="text" placeholder="Post Title (10–70 chars)" maxlength="70" oninput="updateAll()" />
+          <div class="char-counter" id="cc-title">0/70</div>
+        </div>
+        <div class="field">
+          <label>Slug <span class="req">*</span></label>
+          <input id="f-slug" type="text" placeholder="my-post-slug" oninput="updateAll()" />
+          <div class="hint">kebab-case-only</div>
+        </div>
+      </div>
+      <div class="form-grid full" style="margin-bottom:1rem;">
+        <div class="field">
+          <label>Description <span class="req">*</span></label>
+          <textarea id="f-desc" rows="2" placeholder="SEO summary (50–160 chars)" maxlength="160" oninput="updateAll()"></textarea>
+          <div class="char-counter" id="cc-desc">0/160</div>
+        </div>
+      </div>
+      <div class="form-grid" style="margin-bottom:1rem;">
+        <div class="field">
+          <label>Author <span class="req">*</span></label>
+          <input id="f-author" type="text" placeholder="Your Name" oninput="updateAll()" />
+        </div>
+        <div class="field">
+          <label>Date <span class="req">*</span></label>
+          <input id="f-date" type="date" oninput="updateAll()" />
+        </div>
+      </div>
+      <div class="form-grid" style="margin-bottom:1rem;">
+        <div class="field">
+          <label>Categories <span class="req">*</span> (1–2)</label>
+          <input id="f-cats" type="text" placeholder="web, tutorial" oninput="updateAll()" />
+          <div class="hint">Comma-separated, max 2</div>
+        </div>
+        <div class="field">
+          <label>Tags (3–8 recommended)</label>
+          <input id="f-tags" type="text" placeholder="react, nextjs, blog" oninput="updateAll()" />
+          <div class="hint">Lowercase, kebab-case, comma-separated</div>
+        </div>
+      </div>
+      <div class="field" style="margin-bottom:1rem;">
+        <label>Options</label>
+        <div class="toggle-row">
+          <label class="toggle" data-tip="Publish or save as draft">
+            <input type="checkbox" id="f-published" checked onchange="updateAll()" />
+            <div class="toggle-box"></div>
+            Published
+          </label>
+          <label class="toggle" data-tip="Feature this post prominently">
+            <input type="checkbox" id="f-featured" onchange="updateAll()" />
+            <div class="toggle-box"></div>
+            Featured
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <!-- BODY TAB -->
+    <div class="tab-content" id="tab-body" style="display:none; padding:0; flex-direction:column; flex:1;">
+      <div class="toolbar">
+        <button class="tbtn accent" onclick="insertH(2)" data-tip="Heading 2">H2</button>
+        <button class="tbtn accent" onclick="insertH(3)" data-tip="Heading 3">H3</button>
+        <button class="tbtn accent" onclick="insertH(4)" data-tip="Heading 4">H4</button>
+        <div class="toolbar-sep"></div>
+        <button class="tbtn" onclick="wrapSel('**','**')" data-tip="Bold">𝐁</button>
+        <button class="tbtn" onclick="wrapSel('*','*')" data-tip="Italic">𝘐</button>
+        <button class="tbtn" onclick="wrapSel('`','`')" data-tip="Inline code">`…`</button>
+        <div class="toolbar-sep"></div>
+        <button class="tbtn" onclick="insertList('ul')" data-tip="Unordered list">— List</button>
+        <button class="tbtn" onclick="insertList('ol')" data-tip="Ordered list">1. List</button>
+        <div class="toolbar-sep"></div>
+        <select class="lang-select" id="code-lang" title="Code language">
+          <option value="js">js</option>
+          <option value="ts">ts</option>
+          <option value="bash">bash</option>
+          <option value="json">json</option>
+          <option value="html">html</option>
+          <option value="css">css</option>
+          <option value="md">md</option>
+        </select>
+        <button class="tbtn" onclick="insertCodeBlock()" data-tip="Insert code block">{ }</button>
+        <div class="toolbar-sep"></div>
+        <button class="tbtn" onclick="openImageModal()" data-tip="Insert image">🖼 Image</button>
+        <button class="tbtn" onclick="openLinkModal()" data-tip="Insert link">🔗 Link</button>
+        <div class="toolbar-sep"></div>
+        <button class="tbtn" onclick="insertBlockquote()" data-tip="Blockquote">&ldquo;</button>
+      </div>
+      <div class="editor-area">
+        <textarea id="content-editor"
+          placeholder="## Introduction&#10;&#10;Write your post content here...&#10;&#10;Use the toolbar above to insert headings, code blocks, images, links, and more.&#10;&#10;### A Subheading&#10;&#10;Your paragraph text goes here."
+          oninput="updateAll()"
+          spellcheck="false"></textarea>
+      </div>
+    </div>
+  </div>
+
+  <!-- DIVIDER -->
+  <div class="divider" title="Drag to resize"></div>
+
+  <!-- RIGHT: MDX OUTPUT -->
+  <div class="output-panel">
+    <div class="output-header">
+      <div class="output-title">
+        <div class="dot"></div>
+        <span id="filename-display">untitled.mdx</span>
+      </div>
+      <div class="output-actions">
+        <button class="btn btn-reset" onclick="resetAll()">↺ Reset</button>
+        <button class="btn btn-copy" id="copy-btn" onclick="copyMDX()">⎘ Copy MDX</button>
+      </div>
+    </div>
+    <div id="mdx-output"></div>
+    <div class="validation-bar" id="validation-bar"></div>
+  </div>
+
+</div>
+
+<!-- ═══════════════════ IMAGE MODAL ═══════════════════ -->
+<div class="modal-overlay" id="img-modal">
+  <div class="modal">
+    <h3>Insert Image</h3>
+    <div class="modal-fields">
+      <div class="field">
+        <label>Image Path</label>
+        <input id="img-src" type="text" placeholder="/images/post/photo.png" />
+        <div class="hint">Relative or public asset path only</div>
+      </div>
+      <div class="field">
+        <label>Alt Text <span class="req">*</span></label>
+        <input id="img-alt" type="text" placeholder="Describe the image (required)" />
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-reset" onclick="closeModal('img-modal')">Cancel</button>
+      <button class="btn btn-primary btn" onclick="insertImage()">Insert</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════ LINK MODAL ═══════════════════ -->
+<div class="modal-overlay" id="link-modal">
+  <div class="modal">
+    <h3>Insert Link</h3>
+    <div class="modal-fields">
+      <div class="field">
+        <label>URL</label>
+        <input id="lnk-url" type="text" placeholder="https://example.com" />
+        <div class="hint" id="link-hint">HTTPS only, no URL shorteners</div>
+      </div>
+      <div class="field">
+        <label>Link Text <span class="req">*</span></label>
+        <input id="lnk-text" type="text" placeholder="Descriptive link text (not 'click here')" />
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-reset" onclick="closeModal('link-modal')">Cancel</button>
+      <button class="btn btn-primary btn" onclick="insertLink()">Insert</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════ STATE ═══════
+let activeTab = 'meta';
+
+// ═══════ TAB SWITCHING ═══════
+function switchTab(name, el) {
+  activeTab = name;
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('tab-meta').style.display = name === 'meta' ? 'block' : 'none';
+  const bodyTab = document.getElementById('tab-body');
+  bodyTab.style.display = name === 'body' ? 'flex' : 'none';
+  if (name === 'body') bodyTab.style.flexDirection = 'column';
+}
+
+// ═══════ GET VALUES ═══════
+function getVal(id) { return document.getElementById(id).value.trim(); }
+function getCheck(id) { return document.getElementById(id).checked; }
+
+function parseTags(str) {
+  return str.split(',').map(t => t.trim().toLowerCase()).filter(Boolean);
+}
+function parseCats(str) {
+  return str.split(',').map(c => c.trim()).filter(Boolean);
+}
+
+// ═══════ GENERATE MDX ═══════
+function generateMDX() {
+  const title    = getVal('f-title');
+  const desc     = getVal('f-desc');
+  const date     = getVal('f-date');
+  const slug     = getVal('f-slug');
+  const author   = getVal('f-author');
+  const cats     = parseCats(getVal('f-cats'));
+  const tags     = parseTags(getVal('f-tags'));
+  const featured = getCheck('f-featured');
+  const published = getCheck('f-published');
+  const content  = document.getElementById('content-editor').value;
+
+  const categoriesYaml = cats.length
+    ? `[${cats.map(c => `"${c}"`).join(', ')}]`
+    : '["uncategorized"]';
+  const tagsYaml = tags.length
+    ? `[${tags.map(t => `"${t}"`).join(', ')}]`
+    : '[]';
+
+  const fm = `---\ntitle: "${title || 'Untitled Post'}"\ndescription: "${desc || ''}"\ndate: "${date || new Date().toISOString().split('T')[0]}"\nslug: "${slug || 'my-post'}"\nauthor: "${author || ''}"\ncategories: ${categoriesYaml}\ntags: ${tagsYaml}\nfeatured: ${featured}\npublished: ${published}\n---`;
+
+  return fm + (content ? '\n\n' + content : '');
+}
+
+// ═══════ SYNTAX HIGHLIGHT FOR OUTPUT ═══════
+function highlightMDX(raw) {
+  const lines = raw.split('\n');
+  let inFM = false;
+  let fmDone = false;
+  let fmCount = 0;
+  let inCodeBlock = false;
+  let result = '';
+
+  for (let i = 0; i < lines.length; i++) {
+    let line = escHtml(lines[i]);
+    const raw_line = lines[i];
+
+    if (!fmDone) {
+      if (raw_line === '---') {
+        fmCount++;
+        if (fmCount <= 2) {
+          result += `<span class="tok-sep">---</span>\n`;
+          if (fmCount === 2) fmDone = true;
+          continue;
+        }
+      }
+      if (fmCount === 1) {
+        // inside frontmatter
+        const colonIdx = raw_line.indexOf(':');
+        if (colonIdx > -1) {
+          const key = escHtml(raw_line.substring(0, colonIdx));
+          const val = escHtml(raw_line.substring(colonIdx + 1));
+          result += `<span class="tok-key">${key}</span><span class="tok-fm">:</span><span class="tok-val">${val}</span>\n`;
+        } else {
+          result += `<span class="tok-fm">${line}</span>\n`;
+        }
+        continue;
+      }
+    }
+
+    // Code fences
+    if (/^```/.test(raw_line)) {
+      const lang = raw_line.slice(3).trim();
+      if (!inCodeBlock) {
+        inCodeBlock = true;
+        result += `<span class="tok-fence">\`\`\`</span><span class="tok-lang">${escHtml(lang)}</span>\n`;
+      } else {
+        inCodeBlock = false;
+        result += `<span class="tok-fence">\`\`\`</span>\n`;
+      }
+      continue;
+    }
+    if (inCodeBlock) { result += `<span style="color:#adb8d0">${line}</span>\n`; continue; }
+
+    // Headings
+    const hm = raw_line.match(/^(#{2,4})\s+(.*)/);
+    if (hm) { result += `<span class="tok-head">${escHtml(hm[1])} ${escHtml(hm[2])}</span>\n`; continue; }
+
+    // Images
+    const imgm = raw_line.match(/^!\[([^\]]*)\]\(([^)]+)\)/);
+    if (imgm) { result += `<span class="tok-link">![${escHtml(imgm[1])}](${escHtml(imgm[2])})</span>\n`; continue; }
+
+    // Bold inline
+    line = line.replace(/\*\*([^*]+)\*\*/g, '<span class="tok-bold">**$1**</span>');
+    // Inline code
+    line = line.replace(/`([^`]+)`/g, '<span class="tok-fence">`$1`</span>');
+    // Links
+    line = line.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<span class="tok-link">[$1]($2)</span>');
+
+    result += line + '\n';
+  }
+  return result;
+}
+
+function escHtml(s) {
+  return (s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// ═══════ VALIDATION ═══════
+function validate() {
+  const title  = getVal('f-title');
+  const desc   = getVal('f-desc');
+  const slug   = getVal('f-slug');
+  const author = getVal('f-author');
+  const date   = getVal('f-date');
+  const cats   = parseCats(getVal('f-cats'));
+  const tags   = parseTags(getVal('f-tags'));
+  const content = document.getElementById('content-editor').value;
+
+  const checks = [];
+
+  // Title
+  if (!title) checks.push({ ok: false, label: 'Title required' });
+  else if (title.length < 10) checks.push({ ok: false, label: `Title too short (${title.length}<10)` });
+  else if (title.length > 70) checks.push({ ok: false, label: `Title too long (${title.length}>70)` });
+  else checks.push({ ok: true, label: 'Title ✓' });
+
+  // Description
+  if (!desc) checks.push({ ok: false, label: 'Description required' });
+  else if (desc.length < 50) checks.push({ ok: false, label: `Description too short (${desc.length}<50)` });
+  else if (desc.length > 160) checks.push({ ok: false, label: `Description too long` });
+  else checks.push({ ok: true, label: 'Description ✓' });
+
+  // Slug
+  if (!slug) checks.push({ ok: false, label: 'Slug required' });
+  else if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) checks.push({ ok: false, label: 'Slug must be kebab-case' });
+  else checks.push({ ok: true, label: 'Slug ✓' });
+
+  // Author
+  checks.push(author ? { ok: true, label: 'Author ✓' } : { ok: false, label: 'Author required' });
+
+  // Date
+  checks.push(date ? { ok: true, label: 'Date ✓' } : { ok: false, label: 'Date required' });
+
+  // Categories
+  if (cats.length === 0) checks.push({ ok: false, label: 'Min 1 category' });
+  else if (cats.length > 2) checks.push({ ok: false, label: 'Max 2 categories' });
+  else checks.push({ ok: true, label: 'Categories ✓' });
+
+  // Tags
+  if (tags.length > 0 && tags.some(t => !/^[a-z0-9-]+$/.test(t)))
+    checks.push({ ok: false, label: 'Tags must be lowercase kebab-case' });
+
+  // H1 check
+  const h1count = (content.match(/^# /gm) || []).length;
+  if (h1count > 0) checks.push({ ok: false, label: `H1 not allowed (found ${h1count})` });
+
+  // Script check
+  if (/<script/i.test(content)) checks.push({ ok: false, label: '<script> forbidden' });
+
+  // iframe check
+  if (/<iframe/i.test(content)) checks.push({ ok: false, label: '<iframe> forbidden' });
+
+  // Alt text missing
+  const imgNoAlt = (content.match(/!\[\]/g) || []).length;
+  if (imgNoAlt > 0) checks.push({ ok: false, label: `${imgNoAlt} image(s) missing alt text` });
+
+  return checks;
+}
+
+// ═══════ UPDATE EVERYTHING ═══════
+function updateAll() {
+  const mdx = generateMDX();
+  document.getElementById('mdx-output').innerHTML = highlightMDX(mdx);
+
+  const slug = getVal('f-slug') || 'untitled';
+  document.getElementById('filename-display').textContent = slug + '.mdx';
+
+  // char counters
+  const title = getVal('f-title');
+  const desc  = getVal('f-desc');
+  updateCC('cc-title', title.length, 10, 70);
+  updateCC('cc-desc', desc.length, 50, 160);
+
+  // status badge
+  const published = getCheck('f-published');
+  const badge = document.getElementById('status-badge');
+  badge.textContent = published ? '● PUBLISHED' : '○ DRAFT';
+  badge.className = published ? 'badge ok' : 'badge';
+
+  // validation
+  const checks = validate();
+  const allOk = checks.every(c => c.ok);
+  const validBadge = document.getElementById('valid-badge');
+  validBadge.textContent = allOk ? '✓ VALID' : `✗ ${checks.filter(c=>!c.ok).length} ERROR(S)`;
+  validBadge.className = allOk ? 'badge ok' : 'badge err';
+
+  const bar = document.getElementById('validation-bar');
+  bar.innerHTML = checks.map(c =>
+    `<span class="v-item ${c.ok?'ok':'err'}">
+      ${c.ok ? svgCheck() : svgX()}
+      ${c.label}
+    </span>`
+  ).join('');
+}
+
+function svgCheck() { return `<svg viewBox="0 0 12 12" fill="none"><path d="M2 6l3 3 5-5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>`; }
+function svgX() { return `<svg viewBox="0 0 12 12" fill="none"><path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>`; }
+
+function updateCC(id, len, min, max) {
+  const el = document.getElementById(id);
+  el.textContent = `${len}/${max}`;
+  if (len > max) el.className = 'char-counter over';
+  else if (len < min && len > 0) el.className = 'char-counter warn';
+  else el.className = 'char-counter';
+}
+
+// ═══════ COPY MDX ═══════
+function copyMDX() {
+  const mdx = generateMDX();
+  navigator.clipboard.writeText(mdx).then(() => {
+    const btn = document.getElementById('copy-btn');
+    btn.textContent = '✓ Copied!';
+    btn.classList.add('copied');
+    setTimeout(() => {
+      btn.textContent = '⎘ Copy MDX';
+      btn.classList.remove('copied');
+    }, 2200);
+  });
+}
+
+// ═══════ RESET ═══════
+function resetAll() {
+  if (!confirm('Reset all fields? This cannot be undone.')) return;
+  ['f-title','f-desc','f-date','f-slug','f-author','f-cats','f-tags'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('f-published').checked = true;
+  document.getElementById('f-featured').checked = false;
+  document.getElementById('content-editor').value = '';
+  updateAll();
+}
+
+// ═══════ TOOLBAR HELPERS ═══════
+function getEditor() { return document.getElementById('content-editor'); }
+
+function insertAtCursor(text) {
+  const el = getEditor();
+  el.focus();
+  const s = el.selectionStart, e = el.selectionEnd;
+  el.value = el.value.substring(0, s) + text + el.value.substring(e);
+  el.selectionStart = el.selectionEnd = s + text.length;
+  updateAll();
+}
+
+function wrapSel(before, after) {
+  const el = getEditor();
+  const s = el.selectionStart, e = el.selectionEnd;
+  const sel = el.value.substring(s, e) || 'text';
+  const wrapped = before + sel + after;
+  el.value = el.value.substring(0, s) + wrapped + el.value.substring(e);
+  el.selectionStart = s + before.length;
+  el.selectionEnd   = s + before.length + sel.length;
+  el.focus();
+  updateAll();
+}
+
+function insertH(level) {
+  const hashes = '#'.repeat(level);
+  const el = getEditor();
+  const s = el.selectionStart;
+  const before = el.value.substring(0, s);
+  const after  = el.value.substring(s);
+  const prefix = before.length && !before.endsWith('\n') ? '\n\n' : '';
+  insertAtCursor(prefix + hashes + ' Heading\n');
+}
+
+function insertList(type) {
+  const el = getEditor();
+  const s = el.selectionStart;
+  const before = el.value.substring(0, s);
+  const prefix = before.length && !before.endsWith('\n') ? '\n' : '';
+  const items = type === 'ul'
+    ? '- Item one\n- Item two\n- Item three\n'
+    : '1. Item one\n2. Item two\n3. Item three\n';
+  insertAtCursor(prefix + items);
+}
+
+function insertCodeBlock() {
+  const lang = document.getElementById('code-lang').value;
+  const el = getEditor();
+  const s = el.selectionStart;
+  const before = el.value.substring(0, s);
+  const prefix = before.length && !before.endsWith('\n') ? '\n\n' : '';
+  const snippet = prefix + '```' + lang + '\n// your code here\n```\n';
+  insertAtCursor(snippet);
+}
+
+function insertBlockquote() {
+  const el = getEditor();
+  const s = el.selectionStart;
+  const before = el.value.substring(0, s);
+  const prefix = before.length && !before.endsWith('\n') ? '\n\n' : '';
+  insertAtCursor(prefix + '> Your blockquote text here\n');
+}
+
+// ═══════ MODALS ═══════
+function openImageModal() {
+  document.getElementById('img-src').value = '';
+  document.getElementById('img-alt').value = '';
+  document.getElementById('img-modal').classList.add('open');
+}
+function openLinkModal() {
+  const el = getEditor();
+  const sel = el.value.substring(el.selectionStart, el.selectionEnd);
+  document.getElementById('lnk-url').value = '';
+  document.getElementById('lnk-text').value = sel || '';
+  document.getElementById('link-modal').classList.add('open');
+}
+function closeModal(id) {
+  document.getElementById(id).classList.remove('open');
+}
+function insertImage() {
+  const src = document.getElementById('img-src').value.trim();
+  const alt = document.getElementById('img-alt').value.trim();
+  if (!alt) { document.getElementById('img-alt').classList.add('invalid'); return; }
+  closeModal('img-modal');
+  const el = getEditor();
+  const s = el.selectionStart;
+  const before = el.value.substring(0, s);
+  const prefix = before.length && !before.endsWith('\n') ? '\n\n' : '';
+  insertAtCursor(prefix + `![${alt}](${src || '/images/post/image.png'})\n`);
+}
+function insertLink() {
+  const url  = document.getElementById('lnk-url').value.trim();
+  const text = document.getElementById('lnk-text').value.trim();
+  const hint = document.getElementById('link-hint');
+  if (url && !/^https?:\/\//i.test(url) && !url.startsWith('/')) {
+    hint.textContent = '⚠ External links must use HTTPS'; hint.className = 'hint err'; return;
+  }
+  hint.textContent = 'HTTPS only, no URL shorteners'; hint.className = 'hint';
+  closeModal('link-modal');
+  wrapSel('[' + (text || 'link text') + '](', (url || '#') + ')');
+  updateAll();
+}
+
+// Close modals on overlay click
+document.querySelectorAll('.modal-overlay').forEach(m => {
+  m.addEventListener('click', e => { if (e.target === m) m.classList.remove('open'); });
+});
+
+// ═══════ INIT ═══════
+document.getElementById('f-date').value = new Date().toISOString().split('T')[0];
+updateAll();
+</script>
+</body>
+</html>
